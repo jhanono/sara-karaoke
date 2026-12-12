@@ -214,6 +214,12 @@ body.tv #v-escenario.on{grid-template-columns:minmax(0,1fr) minmax(280px,26vw)}
     <label class="tog" style="margin-top:10px"><input type="checkbox" id="crate"> Calificar canciones (estrellas y ranking)</label>
     <div class="btns adm" style="justify-content:start;margin-top:14px"><button class="sec sm" id="sreset">Borrar calificaciones</button></div>
     <p class="mut" id="modeinfo" style="margin-top:14px"></p>
+    <details class="adm" style="margin-top:14px"><summary>Pasar datos a otra versión</summary>
+      <p class="mut">Copia participantes (con fotos) y canciones aquí, y pégalos en la otra versión.</p>
+      <div class="btns" style="justify-content:start"><button class="sec sm" id="xcopy">Copiar datos</button></div>
+      <textarea id="xin" placeholder="Pega aquí los datos copiados" style="margin-top:8px"></textarea>
+      <div class="btns" style="justify-content:start;margin-top:8px"><button class="tl sm" id="ximp">Importar</button></div>
+    </details>
   </div>
 </section>
 </main>
@@ -518,6 +524,12 @@ $('#cauto').addEventListener('change',e=>setCfg({auto:e.target.checked}));
 $('#cvoice').addEventListener('change',e=>setCfg({voice:e.target.checked}));
 $('#ctv').addEventListener('change',e=>{isTV=e.target.checked;lsSet('isTV',isTV);if(isTV&&!ytLoading)loadYT();applyDevice();render()});
 $('#cadm').addEventListener('change',e=>{isAdmin=e.target.checked;lsSet('isAdmin',isAdmin);applyDevice()});
+$('#xcopy').addEventListener('click',async()=>{const txt=JSON.stringify({v:1,kids:S.kids,songs:S.songs});
+  try{await navigator.clipboard.writeText(txt);toast('Copiado: '+S.kids.length+' niñas y '+S.songs.length+' canciones')}catch(e){$('#xin').value=txt;$('#xin').select();toast('Cópialo de la caja de abajo')}});
+$('#ximp').addEventListener('click',async()=>{let d;try{d=JSON.parse($('#xin').value)}catch(e){toast('Eso no parecen datos válidos');return}
+  let n=0;for(const k of (d.kids||[])){if(!k||typeof k.id!=='string'||typeof k.name!=='string')continue;const o={id:k.id.slice(0,80),name:k.name.slice(0,40),o:+k.o||Date.now()};if(okPhoto(k.photo))o.photo=k.photo;await put('kids',o);n++}
+  let m=0;for(const x of (d.songs||[])){if(!x||typeof x.id!=='string'||!okYt(x.yt))continue;await put('songs',{id:x.id.slice(0,80),title:String(x.title||'Canción').slice(0,120),yt:x.yt,o:+x.o||Date.now()});m++}
+  $('#xin').value='';toast(`Importadas ${n} niñas y ${m} canciones`)});
 $('#sreset').addEventListener('click',e=>{const b=e.currentTarget;if(b.dataset.sure){S.scores.slice().forEach(s=>del('scores',s.id));delete b.dataset.sure;b.textContent='Borrar calificaciones';toast('Calificaciones borradas')}else{b.dataset.sure=1;b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{delete b.dataset.sure;b.textContent='Borrar calificaciones'},3000)}});
 
 /* ---------- ruleta (compartida) ---------- */
