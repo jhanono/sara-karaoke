@@ -297,10 +297,22 @@ async function boot(){
     db.collection(c).onSnapshot(snap=>{
       S[c]=snap.docs.map(x=>({id:x.id,...x.data()}));sortAll();
       if(!snap.metadata.fromCache){clearTimeout(timer);$('#st').textContent=isTV?'TV conectada':'Conectado'}
+      if(c==='kids'&&!window.claude&&!snap.docs.length)seedOnce();
       render();
     },e=>{clearTimeout(timer);$('#st').textContent='No se pudo conectar ('+(e&&e.code||'error')+')'});
   }
 }
+
+/* Primera vez en Supabase: carga las participantes y canciones iniciales (solo una vez) */
+const SEED_KIDS=['Sara','Leah','Lea','Melanie','Mila','Noa','Alma','Suzanne','Emely','Rachel','Tamar','Joanna'];
+const SEED_SONGS=[{id:'mxknsq8jbl0g3',title:'Tusa',yt:'--mHajGPFCY'}];
+let seeding=false;
+async function seedOnce(){if(seeding||!db)return;seeding=true;
+  try{const f=await db.collection('cfg').doc('seed').get();if(f.exists)return;
+    await db.collection('cfg').doc('seed').set({at:Date.now()});
+    for(let i=0;i<SEED_KIDS.length;i++)await db.collection('kids').doc('k'+(i+1)).set({name:SEED_KIDS[i],o:i+1});
+    for(let i=0;i<SEED_SONGS.length;i++){const {id,...d}=SEED_SONGS[i];await db.collection('songs').doc(id).set({...d,o:i+1})}
+    toast('Listo: 12 participantes cargadas')}catch(e){seeding=false}}
 
 /* ---------- estado compartido (lo que pasa en la TV) ---------- */
 const DEF={view:'escenario',stage:'idle',cur:null,token:0,endAt:0,last:'',wheel:{rot:0,at:0},pick:null,R:{sung:[],passed:[],used:[]}};
