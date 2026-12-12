@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sara's Karaoke</title>
+<meta name="description" content="App de karaoke para una fiesta: una pantalla de escenario para la TV con el turno actual y quién sigue, una cola de turnos con enlaces de YouTube y un modo aleatorio con ruleta de caras que elige quién canta y le asigna una canción al azar. Incluye participantes con foto, lista de canciones precargadas y calificación opcional con ranking. Colores rosa y amarillo, letras grandes.">
+<meta name="claude:search" content="App de karaoke para una fiesta: una pantalla de escenario para la TV con el turno actual y quién sigue, una cola de turnos con enlaces de YouTube y un modo aleatorio con ruleta de caras que elige quién canta y le asigna una canción al azar. Incluye participantes con foto, lista de canciones precargadas y calificación opcional con ranking. Colores rosa y amarillo, letras grandes.">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+/* ====== CONFIGURACIÓN: pegar aquí ====== */
+window.KCONF={
+  supabase:null, // { url:"https://xxxx.supabase.co", key:"sb_publishable_..." }
+  ytKey:""       // clave de YouTube Data API v3
+};
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ff4f9a,#3b0b2e);--pan:light-dark(#fff6fa,#55163f);--ink:light-dark(#2b0b24,#fff3f8);--mut:light-dark(#7a4a68,#e9b8d3);--y:#ffd23f;--t:#00a99d;--line:light-dark(#f3c6dc,#7a2b5e);--soft:light-dark(#ffe8f2,#6a1d4f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Baloo 2",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:12px clamp(16px,3vw,40px);color:#fff}
+header h1{margin:0;font-size:clamp(30px,4.4vw,48px);line-height:1.05;font-weight:800;display:flex;align-items:center;gap:10px;color:#fff}
+header h1 svg{width:1em;height:1em}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-inline-start:auto}
+nav a{color:#fff;text-decoration:none;font-weight:700;font-size:18px;padding:6px 14px;border-radius:999px;background:rgb(255 255 255/.16);min-height:44px;display:flex;align-items:center}
+nav a.on{background:var(--y);color:#2b0b24}
+.st{font-size:14px;color:#fff;opacity:.9;width:100%;text-align:end}
+main{max-width:1400px;margin:0 auto;padding:0 clamp(16px,3vw,40px) 40px}
+section{display:none}section.on{display:block}
+.pan{background:var(--pan);border-radius:24px;padding:clamp(16px,2.5vw,28px);margin-bottom:18px}
+h2{margin:0 0 10px;font-size:clamp(26px,3.4vw,38px);line-height:1.1}
+h3{margin:0 0 6px;font-size:22px;line-height:1.2}
+p{margin:0 0 10px}.mut{color:var(--mut);font-size:15px}
+button,.btn{font:inherit;font-weight:700;font-size:18px;border:0;border-radius:999px;padding:10px 22px;min-height:48px;cursor:pointer;background:var(--y);color:#2b0b24;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+button.sec,.btn.sec{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+button.tl,.btn.tl{background:var(--t);color:#fff}
+button.sm{font-size:15px;min-height:44px;padding:6px 14px}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--t);outline-offset:2px}
+.big{font-size:clamp(22px,3vw,34px);min-height:68px;padding:12px 34px}
+input,select,textarea{font:inherit;font-size:17px;padding:10px 14px;border-radius:14px;border:2px solid var(--line);background:light-dark(#fff,#3b0b2e);color:var(--ink);min-height:48px;width:100%}
+textarea{min-height:120px}
+label{font-weight:700;font-size:15px;display:block;margin-bottom:4px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.row>*{flex:1 1 200px}.row>button{flex:0 0 auto}
+.av{width:52px;height:52px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;color:#2b0b24;font-size:21px;overflow:hidden;background:var(--t)}
+.av img{width:100%;height:100%;object-fit:cover}
+.av.xl{width:clamp(120px,16vw,220px);height:clamp(120px,16vw,220px);font-size:clamp(48px,7vw,88px);border:6px solid var(--y)}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.list li{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:18px;background:var(--soft)}
+.list .n{font-weight:800;font-size:20px;width:1.5em;text-align:center;color:var(--mut);flex:none}
+.list .tx{flex:1;overflow-wrap:anywhere;line-height:1.25}.list .tx b{display:block;font-size:19px}
+.list .ac{display:flex;gap:6px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.card{background:var(--soft);border-radius:20px;padding:14px;display:grid;gap:10px;justify-items:center;text-align:center}
+.card .av{width:96px;height:96px;font-size:38px}
+.card .ac{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.split{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:center}
+@media(max-width:820px){.split{grid-template-columns:minmax(0,1fr)}}
+.wheelbox{position:relative;width:min(100%,560px);margin:0 auto;aspect-ratio:1}
+.wheelbox svg.w{width:100%;height:100%;transition:transform 5s cubic-bezier(.12,.6,.1,1)}
+.ptr{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:44px;height:52px;z-index:2;filter:drop-shadow(0 3px 3px rgb(0 0 0/.35))}
+.stage{text-align:center;display:grid;gap:12px;justify-items:center}
+.slot{font-size:clamp(26px,3.6vw,42px);font-weight:800;line-height:1.15;min-height:2.4em;display:grid;place-items:center;padding:10px 18px;border-radius:20px;background:light-dark(#fff,#3b0b2e);border:4px dashed var(--y);width:100%;overflow-wrap:anywhere}
+.btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.chip{font-size:15px;padding:2px 12px;border-radius:999px;background:var(--soft)}
+.chip.ok{background:var(--t);color:#fff}.chip.ps{text-decoration:line-through;opacity:.6}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2b0b24;color:#fff;padding:12px 20px;border-radius:14px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;z-index:99;max-width:90vw}
+.toast.on{opacity:1}
+.empty{padding:16px;text-align:center;color:var(--mut)}
+details summary{cursor:pointer;font-weight:700}
+/* escenario */
+#v-escenario.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:16px;align-items:start}
+@media(max-width:860px){#v-escenario.on{grid-template-columns:minmax(0,1fr)}}
+#v-escenario:fullscreen{background:var(--bg);padding:16px;align-content:center}
+.screen{position:relative;aspect-ratio:16/9;background:#14040f;border-radius:24px;overflow:hidden;color:#fff}
+.screen>#ytwrap,.screen>#ytwrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.screen .cover{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:12px;text-align:center;padding:24px;background:radial-gradient(circle at 50% 30%,#ff4f9a,#5a0f45 70%)}
+.screen .cover .who{font-size:clamp(36px,6vw,80px);font-weight:800;line-height:1.05}
+.screen .cover .song{font-size:clamp(18px,2.4vw,30px);opacity:.9;overflow-wrap:anywhere}
+.screen .cover .lbl{font-size:clamp(18px,2.2vw,28px);font-weight:700;color:var(--y)}
+.nextbn{position:absolute;left:14px;bottom:14px;display:flex;align-items:center;gap:10px;padding:6px 16px 6px 6px;border-radius:999px;background:rgb(20 4 15/.78);color:#fff;font-weight:700;font-size:clamp(14px,1.6vw,20px);pointer-events:none;z-index:3}
+.nextbn .av{width:44px;height:44px;font-size:18px}
+.side .pan{padding:16px;margin-bottom:12px}
+.side h3{font-size:20px}
+.side .list li{padding:6px 10px}.side .list .tx b{font-size:17px}
+.side .av{width:42px;height:42px;font-size:17px}
+.stars{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.stars button{font-size:clamp(34px,5vw,60px);min-height:72px;min-width:72px;padding:0 10px;background:rgb(255 255 255/.15);color:var(--y)}
+.crown{color:var(--y);font-weight:800}
+.faces{display:flex;flex-wrap:wrap;gap:8px}.faces button{flex-direction:column;background:var(--soft);color:var(--ink);border-radius:18px;padding:8px;min-width:84px;font-size:14px;gap:4px}.faces button.on{background:var(--y);color:#2b0b24}
+.dur{margin-bottom:14px}.dur b{font-size:clamp(22px,2.6vw,30px)}.track{height:16px;border-radius:999px;background:var(--soft);overflow:hidden;margin-top:6px}.track i{display:block;height:100%;background:var(--t)}
+.avg{display:flex;flex:none}.avg>.av:not(:first-child){margin-inline-start:-14px}.avg>.av{box-shadow:0 0 0 3px var(--pan)}
+.avg>.av.xl{width:clamp(96px,11vw,170px);height:clamp(96px,11vw,170px);font-size:clamp(40px,5vw,64px)}.avg>.av.xl:not(:first-child){margin-inline-start:-34px}
+.modal{position:fixed;inset:0;background:rgb(20 4 15/.7);display:grid;place-items:center;z-index:50;padding:16px}.modal[hidden]{display:none}
+.cropbox{width:min(100%,440px);text-align:center;margin:0}#cc{width:min(100%,360px);aspect-ratio:1;border-radius:20px;touch-action:none;cursor:grab;background:#14040f;display:block;margin:8px auto}
+.res{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.res button{flex-direction:column;align-items:stretch;text-align:start;background:var(--soft);color:var(--ink);border-radius:16px;padding:6px;font-size:14px;line-height:1.2;gap:6px;font-weight:600}
+.res button img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px}.res button.on{background:var(--y);color:#2b0b24}.res .dd{font-size:12px;opacity:.8}
+.tog{display:flex;align-items:center;gap:12px;font-size:19px;font-weight:700}
+.tog input{width:28px;height:28px;min-height:0}
+@media(prefers-reduced-motion:reduce){.wheelbox svg.w{transition-duration:.01s}}
+body:not(.admin) .adm{display:none!important}
+.list li{flex-wrap:wrap}.pic{display:grid;justify-items:center;text-align:center;gap:4px;min-width:84px;max-width:150px;flex:none}
+.pic b{font-size:14px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+#ql .tx{flex:1 1 120px;font-size:18px;font-weight:600}
+@media(max-width:640px){#ql .ac{flex-basis:100%;justify-content:flex-end}}
+body.tv header{padding-block:6px}body.tv header h1{font-size:30px}body.tv nav{display:none}
+body.tv #v-escenario.on{grid-template-columns:minmax(0,1fr) minmax(280px,26vw)}
+</style>
+<body>
+<header>
+  <h1><svg viewBox="0 0 24 24" fill="#ffd23f" aria-hidden="true"><path d="M12 14a4 4 0 0 0 4-4V5a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4Zm7-4h-2a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-4.08A7 7 0 0 0 19 10Z"/></svg>Sara's Karaoke</h1>
+  <nav>
+    <a href="#escenario" data-v="escenario">Escenario</a>
+    <a href="#cola" data-v="cola">Anotarse</a>
+    <a href="#ruleta" data-v="ruleta">Ruleta</a>
+    <a href="#ninas" data-v="ninas" class="adm">Participantes</a>
+    <a href="#canciones" data-v="canciones" class="adm">Canciones</a>
+    <a href="#ajustes" data-v="ajustes">Ajustes</a>
+  </nav>
+  <div class="st" id="st">Cargando…</div>
+</header>
+<main>
+<section id="v-escenario">
+  <div>
+    <div class="screen" id="screen"><div id="ytwrap"><div id="yt"></div></div><div class="cover" id="cover"></div><div class="nextbn" id="nextbn" hidden></div></div>
+    <div class="btns" style="margin-top:12px" id="ctl"></div>
+  </div>
+  <div class="side" id="side"></div>
+</section>
+
+<section id="v-cola">
+  <div class="pan">
+    <h2>Anotarse para cantar</h2>
+    <form id="qf" class="row">
+      <div style="flex-basis:100%"><label>¿Quién canta? Toca tu carita (hasta 3 para cantar en grupo)</label><div class="faces" id="qfaces"></div><input type="hidden" id="qk"></div>
+      <div style="flex-basis:100%"><label for="qq">Busca tu canción</label><div class="row"><input id="qq" placeholder="Ej. Frozen" enterkeyhint="search"><button type="button" class="tl" data-search="cola">Buscar</button></div></div>
+      <div style="flex-basis:100%"><div class="res" id="qres"></div></div>
+      <div style="flex-basis:100%"><label for="qs">…o elige de las recomendadas</label><select id="qs"></select></div>
+      <details style="flex-basis:100%" class="adm"><summary>Admin: pegar link de YouTube</summary><div class="row" style="margin-top:8px"><div><label for="qu">Link</label><input id="qu" placeholder="https://www.youtube.com/watch?v=…" inputmode="url"></div><div><label for="qt">Nombre (opcional)</label><input id="qt" placeholder="Ej. Let it go"></div></div></details>
+      <div style="flex-basis:100%" class="row"><div id="qsel" style="font-size:18px;font-weight:700"></div><button type="submit" class="big">Agregar a la cola</button></div>
+    </form>
+  </div>
+  <div class="pan">
+    <div class="dur" id="qdur"></div>
+    <div class="bar"><h2 style="margin:0">En la cola</h2><button class="sec sm adm" id="qclear">Quitar las que ya cantaron</button></div>
+    <ul class="list" id="ql"></ul>
+  </div>
+</section>
+
+<section id="v-ruleta">
+  <div class="pan split">
+    <div class="wheelbox"><svg class="ptr" viewBox="0 0 44 52"><path d="M22 52 2 8a20 20 0 0 1 40 0Z" fill="#ffd23f" stroke="#2b0b24" stroke-width="3"/></svg><svg class="w" id="wheel" viewBox="0 0 400 400"></svg></div>
+    <div class="stage" id="stage"></div>
+  </div>
+  <div class="pan" id="rown" hidden>
+    <h3>Elige tu canción</h3>
+    <div class="row"><input id="rq" placeholder="Ej. Frozen" enterkeyhint="search" aria-label="Buscar canción"><button type="button" class="tl" data-search="rul">Buscar</button></div>
+    <div class="res" id="rres" style="margin-top:10px"></div>
+    <label for="rs" style="margin-top:10px">…o de las recomendadas</label><select id="rs"></select>
+    <div class="btns" style="margin-top:12px"><span id="rsel" style="font-weight:700;font-size:18px"></span><button class="big" data-a="rgoown">Agregar a la cola</button><button class="sec" data-a="rownx">Volver</button></div>
+  </div>
+  <div class="pan">
+    <div class="bar"><h3 style="margin:0">Esta ronda</h3><div class="btns adm"><button class="sec sm" data-a="rreset">Nueva ronda</button><button class="sec sm" data-a="rsongs">Reiniciar canciones</button></div></div>
+    <div class="chips" id="rchips"></div>
+    <p class="mut" style="text-align:center;margin-top:8px" id="rinfo"></p>
+  </div>
+</section>
+
+<section id="v-ninas">
+  <div class="pan">
+    <div class="bar"><h2 style="margin:0">Participantes</h2><div class="btns"><button class="sec sm" id="k12">Crear 12 espacios</button><button class="tl sm" id="kadd">Agregar una</button></div></div>
+    <p class="mut">Toca “Foto” para subir la carita y encuadrarla. Toca el nombre para cambiarlo.</p>
+    <div class="grid" id="kg"></div>
+  </div>
+</section>
+
+<section id="v-canciones">
+  <div class="pan">
+    <h2>Canciones recomendadas (y para la ruleta)</h2>
+    <form id="sf" class="row">
+      <div><label for="st1">Nombre</label><input id="st1" placeholder="Ej. Hakuna Matata"></div>
+      <div><label for="su1">Link de YouTube</label><input id="su1" placeholder="https://youtu.be/…" inputmode="url"></div>
+      <button type="submit" class="tl">Agregar</button>
+    </form>
+    <details style="margin-top:14px"><summary>Pegar varias de una vez</summary>
+      <p class="mut">Una por línea: nombre | link</p>
+      <textarea id="sbulk" placeholder="Hakuna Matata | https://youtu.be/xxxx&#10;Let it go | https://www.youtube.com/watch?v=yyyy"></textarea>
+      <button id="sbulkb" class="sm" style="margin-top:8px">Agregar todas</button>
+    </details>
+  </div>
+  <div class="pan">
+    <h3 id="scount">Lista</h3>
+    <ul class="list" id="sl"></ul>
+  </div>
+</section>
+
+<section id="v-ajustes">
+  <div class="pan">
+    <h2>Ajustes</h2>
+    <label class="tog"><input type="checkbox" id="ctv"> Este aparato es la TV</label>
+    <p class="mut">Actívalo solo en el aparato conectado a la tele. Ahí se ve el video y suena la voz; los celulares son el control remoto.</p>
+    <label class="tog" style="margin-top:10px"><input type="checkbox" id="cadm"> Modo admin en este aparato</label>
+    <p class="mut">Muestra Participantes, Canciones, pegar links y borrar.</p>
+    <hr style="border:0;border-top:2px solid var(--line);margin:16px 0">
+    <label class="tog"><input type="checkbox" id="cauto"> Empezar la siguiente sola (12 segundos)</label>
+    <label class="tog" style="margin-top:10px"><input type="checkbox" id="cvoice"> Voz que anuncia a la siguiente</label>
+    <label class="tog" style="margin-top:10px"><input type="checkbox" id="crate"> Calificar canciones (estrellas y ranking)</label>
+    <div class="btns adm" style="justify-content:start;margin-top:14px"><button class="sec sm" id="sreset">Borrar calificaciones</button></div>
+    <p class="mut" id="modeinfo" style="margin-top:14px"></p>
+  </div>
+</section>
+</main>
+<div class="modal" id="tvgate" hidden><div class="pan" style="text-align:center;max-width:520px"><h2>Pantalla de TV</h2><p>Toca una vez para que el navegador deje sonar los videos y la voz.</p><button class="big" data-a="tvon">Activar TV</button></div></div>
+<input type="file" id="ph" accept="image/*" hidden>
+<div class="modal" id="crop" hidden><div class="pan cropbox"><h3>Ajusta la carita</h3><p class="mut" style="margin:0">Arrastra para mover. Usa la barra o pellizca para acercar.</p><canvas id="cc" width="600" height="600"></canvas><label for="cz">Zoom</label><input type="range" id="cz" min="1" max="5" step="0.01" value="1" style="padding:0"><div class="btns" style="margin-top:12px"><button class="sec" id="ccancel">Cancelar</button><button class="tl" id="csave">Guardar</button></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const okPhoto=p=>typeof p==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p);
+const okYt=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{11}$/.test(v);
+const COLORS=['#ff8fc0','#ffd23f','#5ee0c8','#ff8a8a','#8fd3ff','#ffa94d','#b8e986','#f78fff','#7fe0b0','#ffc6e0','#ffe680','#9fb7ff'];
+const ini=n=>String(n||'?').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase()||'?';
+const col=i=>COLORS[i%COLORS.length];
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const RM=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)}
+function ytId(u){u=String(u||'').trim();const m=u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);return m?m[1]:null}
+const ytUrl=id=>'https://www.youtube.com/watch?v='+(okYt(id)?id:'');
+const KC=window.KCONF||{};
+const AUTO_S=12,SPIN_MS=5100;
+
+/* ---------- este aparato ---------- */
+const LK='karaokeSara.v1.';
+function lsGet(k,d){try{return JSON.parse(localStorage.getItem(LK+k))??d}catch(e){return d}}
+function lsSet(k,v){try{localStorage.setItem(LK+k,JSON.stringify(v))}catch(e){}}
+if(location.hash==='#tv'){lsSet('isTV',true);history.replaceState(null,'','#escenario')}
+if(location.hash==='#admin'){lsSet('isAdmin',true);history.replaceState(null,'','#cola')}
+let isTV=!!lsGet('isTV',false),isAdmin=!!lsGet('isAdmin',!!window.claude),tvOn=false;
+function applyDevice(){document.body.classList.toggle('tv',isTV);document.body.classList.toggle('admin',isAdmin);$('#tvgate').hidden=!(isTV&&!tvOn)}
+
+/* ---------- datos ---------- */
+const S={kids:[],songs:[],queue:[],scores:[],cfg:[]};
+const COLS=Object.keys(S);
+let db=null;
+function sortAll(){S.kids.sort((a,b)=>(a.o||0)-(b.o||0));S.songs.sort((a,b)=>(a.o||0)-(b.o||0));S.queue.sort((a,b)=>(a.at||0)-(b.at||0))}
+const cfg=()=>S.cfg.find(c=>c.id==='app')||{};
+const on=k=>{const v=cfg()[k];return k==='rate'?!!v:v!==false};
+async function put(c,obj){
+  const {id,...data}=obj;
+  if(db){try{await db.collection(c).doc(id).set(data)}catch(e){toast('No se pudo guardar, revisa el internet')}}
+  else{const a=S[c],i=a.findIndex(x=>x.id===id);if(i<0)a.push(obj);else a[i]=obj;lsSet(c,a);sortAll();render()}
+}
+async function del(c,id){
+  if(db){try{await db.collection(c).doc(id).delete()}catch(e){toast('No se pudo borrar')}}
+  else{S[c]=S[c].filter(x=>x.id!==id);lsSet(c,S[c]);render()}
+}
+function useLocal(msg){db=null;for(const c of COLS)S[c]=lsGet(c,[]);sortAll();$('#st').textContent=msg||'Guardado solo en este aparato';render()}
+/* Supabase con la misma forma que usa la app: collection(c).onSnapshot / doc(id).set|delete|get */
+function sbAdapter(sb){
+  const subs={},cache={},T='docs';
+  const emit=c=>{if(!cache[c])return;const docs=[...cache[c].entries()].map(([id,data])=>({id,data:()=>data}));(subs[c]||[]).forEach(f=>f({docs,metadata:{fromCache:false}}))};
+  sb.channel('fiesta').on('postgres_changes',{event:'*',schema:'public',table:T},p=>{
+    const row=p.eventType==='DELETE'?p.old:p.new;if(!row||!row.col||!cache[row.col])return;
+    if(p.eventType==='DELETE')cache[row.col].delete(row.id);else cache[row.col].set(row.id,row.data);emit(row.col)}).subscribe();
+  return {collection(c){return {
+    onSnapshot(next,err){(subs[c]=subs[c]||[]).push(next);
+      sb.from(T).select('id,data').eq('col',c).then(({data,error})=>{if(error){err&&err({code:error.code||error.message});return}cache[c]=new Map(data.map(r=>[r.id,r.data]));emit(c)});return()=>{}},
+    doc(id){return {
+      async set(d){if(cache[c]){cache[c].set(id,d);emit(c)}const {error}=await sb.from(T).upsert({col:c,id,data:d,updated_at:new Date().toISOString()});if(error)throw error},
+      async delete(){if(cache[c]){cache[c].delete(id);emit(c)}const {error}=await sb.from(T).delete().eq('col',c).eq('id',id);if(error)throw error},
+      async get(){const {data}=await sb.from(T).select('data').eq('col',c).eq('id',id).maybeSingle();return {exists:!!data,data:()=>data&&data.data}}}}}}}
+}
+async function boot(){
+  let d=null;
+  try{if(window.claude&&typeof window.claude.use==='function')d=await window.claude.use('db')}catch(e){d=null}
+  if(!d)try{if(window.supabase&&KC.supabase&&KC.supabase.url){d=sbAdapter(window.supabase.createClient(KC.supabase.url,KC.supabase.key))}}catch(e){d=null}
+  if(!d){useLocal();return}
+  db=d;
+  const timer=setTimeout(()=>{$('#st').textContent='Sin conexión todavía…'},10000);
+  for(const c of COLS){
+    db.collection(c).onSnapshot(snap=>{
+      S[c]=snap.docs.map(x=>({id:x.id,...x.data()}));sortAll();
+      if(!snap.metadata.fromCache){clearTimeout(timer);$('#st').textContent=isTV?'TV conectada':'Conectado'}
+      render();
+    },e=>{clearTimeout(timer);$('#st').textContent='No se pudo conectar ('+(e&&e.code||'error')+')'});
+  }
+}
+
+/* ---------- estado compartido (lo que pasa en la TV) ---------- */
+const DEF={view:'escenario',stage:'idle',cur:null,token:0,endAt:0,last:'',wheel:{rot:0,at:0},pick:null,R:{sung:[],passed:[],used:[]}};
+function L(){const l=S.cfg.find(c=>c.id==='live')||{};const R=l.R||{};return {...DEF,...l,R:{sung:R.sung||[],passed:R.passed||[],used:R.used||[]},wheel:l.wheel||DEF.wheel}}
+function setL(p){const {id,...cur}=L();return put('cfg',{...cur,...p,id:'live'})}
+
+const kidById=id=>S.kids.find(k=>k.id===id);
+const joinN=a=>a.length<2?(a[0]||''):a.slice(0,-1).join(', ')+' y '+a[a.length-1];
+function kidOf(q){if(!q)return {name:'?'};const ids=(Array.isArray(q.kids)&&q.kids.length?q.kids:[q.kid]).slice(0,3),ks=ids.map(kidById).filter(Boolean);
+  if(!ks.length)return {name:q.name||'?'};if(ks.length===1)return ks[0];return {id:ids.join('+'),name:joinN(ks.map(k=>k.name)),group:ks}}
+function avatar(k,cls=''){
+  if(!k)return `<div class="av ${cls}">?</div>`;
+  if(k.group)return `<div class="avg">${k.group.map(g=>avatar(g,cls)).join('')}</div>`;
+  const i=S.kids.findIndex(x=>x.id===k.id);
+  return `<div class="av ${cls}" style="background:${col(Math.max(i,0))}">${okPhoto(k.photo)?`<img src="${k.photo}" alt="">`:esc(ini(k.name))}</div>`;
+}
+const waiting=()=>{const l=L();return S.queue.filter(q=>!q.done&&!(l.cur&&l.cur.src==='queue'&&l.cur.id===q.id))};
+const nextUp=()=>waiting()[0]||null;
+
+function start(entry){
+  const l=L(),R=l.R;
+  if(entry.src==='ruleta'&&entry.song&&!R.used.includes(entry.song))R.used.push(entry.song);
+  return setL({cur:entry,stage:'play',token:Date.now(),view:'escenario',pick:null,R});
+}
+function endSong(){const l=L();if(!l.cur||l.stage!=='play')return;if(on('rate'))setL({stage:'rate'});else finish(null)}
+function finish(stars){
+  const l=L(),c=l.cur;if(!c)return;const R=l.R;
+  if(stars)put('scores',{id:uid(),kid:c.kid,kids:c.kids||[c.kid],stars,title:c.title||'',at:Date.now()});
+  if(c.src==='queue'){const q=S.queue.find(x=>x.id===c.id);if(q)put('queue',{...q,done:true})}
+  else if(!R.sung.includes(c.kid))R.sung.push(c.kid);
+  return setL({cur:null,stage:'idle',endAt:Date.now(),last:kidOf(c).name,view:c.src==='ruleta'?'ruleta':'escenario',R});
+}
+
+/* ---------- voz (solo la TV habla) ---------- */
+let tts=null;
+async function say(text){
+  if(!isTV||!on('voice'))return;
+  try{if(!tts&&window.claude&&typeof window.claude.use==='function')tts=await window.claude.use('tts')}catch(e){}
+  if(tts){try{await tts.speak(text,{language:'es'});return}catch(e){}}
+  try{const u=new SpeechSynthesisUtterance(text);u.lang='es-ES';const v=speechSynthesis.getVoices().find(v=>/^es/i.test(v.lang));if(v)u.voice=v;u.rate=1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
+}
+function announceNext(prev){const n=nextUp();if(!n)return;const k=kidOf(n);
+  say(`${prev?'¡Muy bien, '+prev+'! ':''}`+(k.group?`Siguiente grupo: ${k.name}. ¡Prepárense para cantar!`:`Siguiente participante: ${k.name}. ¡${k.name}, prepárate para cantar!`))}
+
+/* ---------- YouTube (solo en la TV) ---------- */
+let YTmode='probando',player=null,playerReady=false,pendingId=null,playedToken=null,errToken=null,stageErr='';
+let ytLoading=false;
+function loadYT(){ytLoading=true;
+  const t=setTimeout(()=>{if(YTmode==='probando'){YTmode='link';render()}},8000);
+  window.onYouTubeIframeAPIReady=()=>{clearTimeout(t);YTmode='embed';render()};
+  const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';
+  s.onerror=()=>{clearTimeout(t);YTmode='link';render()};
+  document.head.appendChild(s);
+}
+function ytPlay(id){
+  stageErr='';
+  if(!player){pendingId=id;
+    player=new YT.Player('yt',{videoId:id,playerVars:{autoplay:1,rel:0,playsinline:1,fs:0,iv_load_policy:3},events:{
+      onReady:e=>{playerReady=true;if(pendingId&&pendingId!==id)e.target.loadVideoById(pendingId);else try{e.target.playVideo()}catch(x){}},
+      onStateChange:e=>{if(e.data===0)endSong();
+        if(e.data===1){const l=L(),c=l.cur;if(c&&c.src==='queue'){const d=Math.round(player.getDuration()||0),q=S.queue.find(x=>x.id===c.id);if(d>0&&q&&q.dur!==d)put('queue',{...q,dur:d})}}},
+      onError:e=>{stageErr=(e.data===101||e.data===150||e.data===153)?'Este video no deja verse aquí. Pasamos a la siguiente…':'Este video no se pudo cargar. Pasamos a la siguiente…';
+        const tk=L().token;errToken=tk;render();setTimeout(()=>{const l=L();if(l.token===tk&&l.stage==='play')finish(null)},8000)}}});
+  }else if(playerReady){player.loadVideoById(id)}else pendingId=id;
+}
+function ytStop(){try{player&&playerReady&&player.stopVideo()}catch(e){}}
+
+/* ---------- motor de la TV ---------- */
+let annKey=null,pickAnn=null;
+function tvEngine(){
+  if(!isTV||!tvOn)return;
+  const l=L();
+  if(location.hash.slice(1)!==l.view&&(l.view==='ruleta'||l.view==='escenario'))location.hash='#'+l.view;
+  if(l.stage==='play'&&l.cur&&YTmode==='embed'){if(playedToken!==l.token){playedToken=l.token;ytPlay(l.cur.yt)}}
+  else if(playedToken!==null&&l.stage!=='play'){playedToken=null;ytStop()}
+  if(l.stage==='idle'&&l.endAt&&annKey!==l.endAt){annKey=l.endAt;if(l.view==='escenario')announceNext(l.last)}
+  if(l.pick&&Date.now()>=l.wheel.at+SPIN_MS){const key=l.pick.at+'|'+(l.pick.song||'');if(pickAnn!==key){pickAnn=key;const k=kidById(l.pick.kid),s=S.songs.find(x=>x.id===l.pick.song);if(k)say(s?`${k.name}, tu canción es: ${s.title}`:`¡Le toca a ${k.name}!`)}}
+}
+function autoLeft(){const l=L();if(!on('auto')||l.stage!=='idle'||!l.endAt||l.view!=='escenario'||!nextUp())return null;return Math.max(0,Math.ceil((l.endAt+AUTO_S*1000-Date.now())/1000))}
+setInterval(()=>{
+  const a=autoLeft();
+  if(a!==null){renderStage();if(a<=0&&isTV&&tvOn){const n=nextUp();if(n)start({src:'queue',...n})}}
+  const l=L();if(l.pick&&Date.now()<l.wheel.at+SPIN_MS+1200)renderRound();
+  tvEngine();
+},1000);
+
+/* ---------- escenario / control remoto ---------- */
+function renderStage(){
+  const l=L(),cover=$('#cover'),nb=$('#nextbn'),ctl=$('#ctl'),n=nextUp(),cur=l.cur;
+  const showVideo=isTV&&l.stage==='play'&&YTmode==='embed'&&!stageErr;
+  $('#ytwrap').style.visibility=showVideo?'visible':'hidden';
+  cover.hidden=showVideo;
+  if(showVideo&&n){const k=kidOf(n);nb.hidden=false;nb.innerHTML=`${avatar(k)}<span>Siguiente: ${esc(k.name)}</span>`}else nb.hidden=true;
+  let c='',b='';
+  if(l.stage==='play'&&cur){const k=kidOf(cur);
+    c=`${avatar(k,'xl')}<div class="lbl">Cantando</div><div class="who">${esc(k.name)}</div><div class="song">${esc(cur.title||'Canción de YouTube')}</div>${isTV&&stageErr?`<p>${esc(stageErr)}</p>`:''}${!showVideo&&!(isTV&&stageErr)?`<a class="btn sec" style="color:#fff" href="${esc(ytUrl(cur.yt))}" target="_blank" rel="noopener">Ver en YouTube</a>`:''}`;
+    b=`<button class="tl" data-a="end">Terminó</button><button class="sec" data-a="skip">Pasar (se rindió)</button>`;
+  }else if(l.stage==='rate'&&cur){const k=kidOf(cur);
+    c=`${avatar(k,'xl')}<div class="who">¡Bravo, ${esc(k.name)}!</div><div class="lbl">¿Cuántas estrellas?</div><div class="stars">${[1,2,3,4,5].map(i=>`<button data-star="${i}" aria-label="${i} estrellas">${'★'.repeat(i)}</button>`).join('')}</div><button class="sec" style="color:#fff" data-star="0">Sin calificar</button>`;
+  }else if(n){const k=kidOf(n),a=autoLeft();
+    c=`<div class="lbl">${a!==null?`Siguiente · empieza en ${a}`:'Siguiente'}</div>${avatar(k,'xl')}<div class="who">${esc(k.name)}</div><div class="song">${esc(n.title||'Canción de YouTube')}</div><button class="big" data-a="go">¡Empezar!</button>`;
+    b=`<button class="sec" data-a="skipnext">Pasar a la siguiente</button>`;
+  }else c=`<div class="who">¡A cantar!</div><div class="song">La cola está vacía. Anótense desde los celulares o giren la ruleta.</div>${isTV?'':'<div class="btns"><a class="btn" href="#cola">Anotarse</a><a class="btn tl" href="#ruleta">Ruleta</a></div>'}`;
+  if(!cover.hidden&&cover.dataset.h!==c){cover.innerHTML=c;cover.dataset.h=c}
+  b+=isTV?`<button class="sec" data-a="fs">Pantalla completa</button>`:'';
+  if(ctl.dataset.h!==b){ctl.innerHTML=b;ctl.dataset.h=b}
+  const done=S.queue.filter(q=>q.done).slice(-5).reverse(),w=waiting();
+  let h='';
+  if(cur){const k=kidOf(cur);h+=`<div class="pan"><h3>Cantando ahora</h3><ul class="list"><li>${avatar(k)}<div class="tx"><b>${esc(k.name)}</b>${esc(cur.title||'')}</div></li></ul></div>`}
+  h+=`<div class="pan"><h3>Siguientes</h3><ul class="list">${w.slice(0,6).map((q,i)=>{const k=kidOf(q);return `<li><span class="n">${i+1}</span>${avatar(k)}<div class="tx"><b>${esc(k.name)}</b>${esc(q.title||'')}</div></li>`}).join('')||'<li class="empty">Nadie todavía</li>'}</ul>${w.length>6?`<p class="mut" style="margin:6px 0 0">y ${w.length-6} más</p>`:''}</div>`;
+  if(on('rate')){const rk=ranking();h+=`<div class="pan"><h3>Ranking</h3><ul class="list">${rk.slice(0,5).map((r,i)=>`<li><span class="n ${i?'':'crown'}">${i?i+1:'♛'}</span>${avatar(r.k)}<div class="tx"><b>${esc(r.k.name)}</b>${r.avg.toFixed(1)} ★ · ${r.c}</div></li>`).join('')||'<li class="empty">Sin calificaciones aún</li>'}</ul></div>`}
+  else if(done.length)h+=`<div class="pan"><h3>Ya cantaron</h3><ul class="list">${done.map(q=>{const k=kidOf(q);return `<li>${avatar(k)}<div class="tx"><b>${esc(k.name)}</b>${esc(q.title||'')}</div></li>`}).join('')}</ul></div>`;
+  const sd=$('#side');if(sd.dataset.h!==h){sd.innerHTML=h;sd.dataset.h=h}
+}
+function ranking(){const m={};for(const s of S.scores){if(!(s.stars>=1&&s.stars<=5))continue;for(const id of (Array.isArray(s.kids)?s.kids:[s.kid])){const k=kidById(id);if(!k)continue;(m[k.id]=m[k.id]||{k,t:0,c:0});m[k.id].t+=s.stars;m[k.id].c++}}
+  return Object.values(m).map(r=>({...r,avg:r.t/r.c})).sort((a,b)=>b.avg-a.avg||b.c-a.c)}
+
+/* ---------- buscador ---------- */
+const SR={cola:{res:[],sel:null,box:'#qres',inp:'#qq',lab:'#qsel'},rul:{res:[],sel:null,box:'#rres',inp:'#rq',lab:'#rsel'}};
+const iso=d=>{const m=String(d||'').match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);return m?(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0):0};
+const unent=t=>{const x=document.createElement('textarea');x.innerHTML=String(t||'');return x.value};
+const mmss=s=>s?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'';
+function renderRes(ctx){const o=SR[ctx];$(o.box).innerHTML=o.res.map(v=>`<button type="button" data-res="${esc(v.yt)}" data-ctx="${ctx}" class="${o.sel&&o.sel.yt===v.yt?'on':''}">${v.th?`<img src="${esc(v.th)}" alt="" loading="lazy">`:''}<span>${esc(v.title)}</span><span class="dd">${esc(v.ch)}${v.dur?' · '+mmss(v.dur):''}</span></button>`).join('');
+  $(o.lab).textContent=o.sel?'Elegida: '+o.sel.title:''}
+async function search(ctx){
+  const o=SR[ctx],q=$(o.inp).value.trim();if(!q){toast('Escribe qué quieres cantar');return}
+  const local=()=>{const n=t=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');o.res=S.songs.filter(x=>n(x.title).includes(n(q))).map(x=>({yt:x.yt,title:x.title,ch:'Recomendada',th:'',dur:x.dur||0,song:x.id}));o.sel=null;renderRes(ctx);
+    if(!o.res.length)$(o.box).innerHTML='<p class="mut">No está en las recomendadas. El buscador de todo YouTube se activa cuando conectemos la clave de YouTube.</p>'};
+  if(!KC.ytKey||window.claude){local();return}
+  $(o.box).innerHTML='<p class="mut">Buscando…</p>';
+  try{
+    const j=await (await fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&safeSearch=strict&maxResults=8&q='+encodeURIComponent(q+' karaoke')+'&key='+encodeURIComponent(KC.ytKey))).json();
+    if(j.error){$(o.box).innerHTML='';toast(j.error.code===403?'Se acabaron las búsquedas de hoy. Usa las recomendadas.':'No se pudo buscar');return}
+    o.res=(j.items||[]).filter(i=>okYt(i.id&&i.id.videoId)).map(i=>{const t=(i.snippet.thumbnails||{}).medium||{};return {yt:i.id.videoId,title:unent(i.snippet.title).slice(0,120),ch:unent(i.snippet.channelTitle).slice(0,60),th:/^https:\/\/i\.ytimg\.com\//.test(t.url||'')?t.url:''}});
+    try{const v=await (await fetch('https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id='+o.res.map(x=>x.yt).join(',')+'&key='+encodeURIComponent(KC.ytKey))).json();for(const it of v.items||[]){const x=o.res.find(r=>r.yt===it.id);if(x)x.dur=iso(it.contentDetails&&it.contentDetails.duration)}}catch(e){}
+    o.sel=null;renderRes(ctx);if(!o.res.length)$(o.box).innerHTML='<p class="mut">No encontré nada, prueba con otras palabras</p>';
+  }catch(e){$(o.box).innerHTML='';toast('Sin internet o no se pudo buscar')}
+}
+$('#qq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search('cola')}});
+$('#rq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search('rul')}});
+function songOpts(){return '<option value="">— Recomendadas —</option>'+S.songs.map(s=>`<option value="${esc(s.id)}">${esc(s.title)}</option>`).join('')}
+function fillSel(sel){const v=sel.value,h=songOpts();if(sel.dataset.h!==h){sel.innerHTML=h;sel.dataset.h=h;sel.value=S.songs.some(s=>s.id===v)?v:''}}
+$('#qs').addEventListener('change',e=>{const s=S.songs.find(x=>x.id===e.target.value);if(s){SR.cola.sel={yt:s.yt,title:s.title,dur:s.dur||0};SR.cola.res=[];renderRes('cola')}});
+$('#rs').addEventListener('change',e=>{const s=S.songs.find(x=>x.id===e.target.value);if(s){SR.rul.sel={yt:s.yt,title:s.title,dur:0,song:s.id};SR.rul.res=[];renderRes('rul')}});
+
+/* ---------- anotarse ---------- */
+const EST=240,wait0=()=>S.queue.filter(q=>!q.done);
+const fmt=s=>{const m=Math.round(s/60),h=Math.floor(m/60);return h?`${h} h ${m%60} min`:`${m} min`};
+function renderCola(){
+  const cv=$('#qk').value.split(',');
+  const fh=S.kids.map(k=>`<button type="button" data-qkid="${esc(k.id)}" class="${cv.includes(k.id)?'on':''}">${avatar(k)}<span>${esc(k.name)}</span></button>`).join('')||'<span class="mut">Primero agrega participantes</span>';
+  if($('#qfaces').dataset.h!==fh){$('#qfaces').innerHTML=fh;$('#qfaces').dataset.h=fh}
+  fillSel($('#qs'));fillSel($('#rs'));
+  const ws=wait0(),tot=ws.reduce((t,q)=>t+(q.dur>0?q.dur:EST),0),pc=Math.min(100,tot/7200*100);
+  $('#qdur').innerHTML=`<b>${fmt(tot)} de 2 h</b> <span class="mut">· ${ws.length} ${ws.length===1?'canción':'canciones'} en espera${ws.some(q=>!(q.dur>0))?' · algunas estimadas en ~4 min':''}</span><div class="track"><i style="width:${pc}%"></i></div>`;
+  const l=L(),done=S.queue.filter(q=>q.done);
+  $('#ql').innerHTML=(ws.map((q,i)=>{const k=kidOf(q),playing=l.cur&&l.cur.id===q.id;return `<li><span class="n">${playing?'♪':i+1}</span><div class="pic">${avatar(k)}<b>${esc(k.name)}</b></div><div class="tx">${esc(q.title||'Canción')}${q.dur?' · '+mmss(q.dur):''}${playing?' · cantando':''}</div><div class="ac adm"><button class="tl sm" data-qplay="${esc(q.id)}">Poner ya</button><button class="sec sm" data-qup="${esc(q.id)}" ${i?'':'disabled'} aria-label="Subir">▲</button><button class="sec sm" data-qdn="${esc(q.id)}" ${i<ws.length-1?'':'disabled'} aria-label="Bajar">▼</button><button class="sec sm" data-qdel="${esc(q.id)}">Quitar</button></div></li>`}).join('')
+    +done.map(q=>{const k=kidOf(q);return `<li style="opacity:.55"><span class="n">✓</span><div class="pic">${avatar(k)}<b>${esc(k.name)}</b></div><div class="tx">${esc(q.title||'Canción')}</div><div class="ac adm"><button class="sec sm" data-qagain="${esc(q.id)}">Otra vez</button></div></li>`}).join(''))||'<li class="empty">Nadie en la cola todavía</li>';
+}
+$('#qf').addEventListener('submit',e=>{e.preventDefault();
+  const ids=$('#qk').value.split(',').filter(id=>kidById(id));if(!ids.length){toast('Toca tu carita primero');return}
+  const pasted=ytId($('#qu').value),sel=SR.cola.sel,yt=pasted||(sel&&sel.yt);
+  if(!yt){toast($('#qu').value.trim()?'Ese link no parece de YouTube':'Busca y toca una canción');return}
+  const title=(pasted?($('#qt').value||'Canción'):sel.title).trim().slice(0,120),dur=!pasted&&sel.dur||0,name=joinN(ids.map(id=>kidById(id).name));
+  put('queue',{id:uid(),kid:ids[0],kids:ids,name,yt,title,dur,at:Date.now(),done:false});
+  $('#qu').value='';$('#qt').value='';$('#qq').value='';$('#qs').value='';$('#qk').value='';SR.cola={...SR.cola,res:[],sel:null};renderRes('cola');renderCola();
+  toast('¡'+name+(ids.length>1?' anotadas!':' anotada!'));scrollTo({top:0,behavior:'smooth'});});
+$('#qclear').addEventListener('click',()=>S.queue.filter(q=>q.done).forEach(q=>del('queue',q.id)));
+async function swap(a,b){const t=a.at;await put('queue',{...a,at:b.at});await put('queue',{...b,at:t})}
+
+/* ---------- participantes + recorte ---------- */
+function renderKids(){
+  if(document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.kname)return;
+  $('#kg').innerHTML=S.kids.map(k=>`<div class="card">${avatar(k)}<input value="${esc(k.name)}" data-kname="${esc(k.id)}" aria-label="Nombre"><div class="ac"><button class="tl sm" data-kph="${esc(k.id)}">Foto</button>${okPhoto(k.photo)?`<button class="sec sm" data-kadj="${esc(k.id)}">Ajustar</button>`:''}<button class="sec sm" data-kdel="${esc(k.id)}">Borrar</button></div></div>`).join('')||'<div class="empty">No hay participantes. Toca “Crear 12 espacios”.</div>';
+  $('#k12').hidden=S.kids.length>0;
+}
+$('#k12').addEventListener('click',()=>{const b=Date.now();for(let i=1;i<=12;i++)put('kids',{id:'k'+i+'-'+uid(),name:'Niña '+i,o:b+i})});
+$('#kadd').addEventListener('click',()=>put('kids',{id:uid(),name:'Niña '+(S.kids.length+1),o:Date.now()}));
+let phFor=null;
+async function saveOrig(id,data){if(db){try{await db.collection('origs').doc(id).set({data})}catch(e){}}else{const o=lsGet('origs',{});o[id]=data;lsSet('origs',o)}}
+async function getOrig(id){if(db){try{const x=await db.collection('origs').doc(id).get();return x.exists?x.data().data:null}catch(e){return null}}return lsGet('origs',{})[id]||null}
+const C={img:null,z:1,ox:0,oy:0,id:null,pts:new Map(),pd:0};
+function cropDraw(ctx,size){const im=C.img,base=Math.max(size/im.width,size/im.height),sc=base*C.z,k=size/600,w=im.width*sc,h=im.height*sc;
+  C.ox=Math.max(-(w/k-600)/2,Math.min((w/k-600)/2,C.ox));C.oy=Math.max(-(h/k-600)/2,Math.min((h/k-600)/2,C.oy));
+  ctx.clearRect(0,0,size,size);ctx.drawImage(im,size/2-w/2+C.ox*k,size/2-h/2+C.oy*k,w,h)}
+function cropRender(){const c=$('#cc'),x=c.getContext('2d');if(!x)return;cropDraw(x,600);x.save();x.fillStyle='rgba(20,4,15,.6)';x.beginPath();x.rect(0,0,600,600);x.arc(300,300,290,0,Math.PI*2,true);x.fill();x.strokeStyle='#ffd23f';x.lineWidth=6;x.beginPath();x.arc(300,300,290,0,Math.PI*2);x.stroke();x.restore()}
+function openCrop(id,src){const im=new Image();im.onload=()=>{C.img=im;C.z=1;C.ox=C.oy=0;C.id=id;$('#cz').value=1;$('#crop').hidden=false;cropRender()};im.onerror=()=>toast('No pude abrir esa imagen');im.src=src}
+const cc=$('#cc');
+cc.addEventListener('pointerdown',e=>{cc.setPointerCapture(e.pointerId);C.pts.set(e.pointerId,[e.clientX,e.clientY]);if(C.pts.size===2){const [a,b]=[...C.pts.values()];C.pd=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+cc.addEventListener('pointermove',e=>{if(!C.pts.has(e.pointerId)||!C.img)return;const prev=C.pts.get(e.pointerId),f=600/cc.clientWidth;C.pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(C.pts.size===2){const [a,b]=[...C.pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(C.pd){C.z=Math.max(1,Math.min(5,C.z*d/C.pd));$('#cz').value=C.z}C.pd=d}
+  else{C.ox+=(e.clientX-prev[0])*f;C.oy+=(e.clientY-prev[1])*f}cropRender()});
+const up=e=>{C.pts.delete(e.pointerId);C.pd=0};cc.addEventListener('pointerup',up);cc.addEventListener('pointercancel',up);
+cc.addEventListener('wheel',e=>{e.preventDefault();C.z=Math.max(1,Math.min(5,C.z*(e.deltaY<0?1.08:1/1.08)));$('#cz').value=C.z;cropRender()},{passive:false});
+$('#cz').addEventListener('input',e=>{C.z=+e.target.value;cropRender()});
+$('#ccancel').addEventListener('click',()=>{$('#crop').hidden=true});
+$('#csave').addEventListener('click',()=>{const o=document.createElement('canvas');o.width=o.height=240;cropDraw(o.getContext('2d'),240);
+  const k=kidById(C.id);$('#crop').hidden=true;if(k)put('kids',{...k,photo:o.toDataURL('image/jpeg',.85)}).then(()=>toast('Foto lista'))});
+$('#ph').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f||!phFor)return;const id=phFor;
+  const img=new Image(),url=URL.createObjectURL(f);
+  img.onload=()=>{const sc=Math.min(1,720/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);const data=c.toDataURL('image/jpeg',.8);saveOrig(id,data);openCrop(id,data)};
+  img.onerror=()=>toast('No pude abrir esa imagen');img.src=url;});
+
+/* ---------- canciones ---------- */
+function renderSongs(){
+  const R=L().R,left=S.songs.filter(s=>!R.used.includes(s.id)).length;
+  $('#scount').textContent=S.songs.length?`${S.songs.length} canciones · ${left} sin usar en la ruleta`:'Lista';
+  $('#sl').innerHTML=S.songs.map((s,i)=>`<li style="${R.used.includes(s.id)?'opacity:.55':''}"><span class="n">${i+1}</span><div class="tx"><b>${esc(s.title)}</b><a href="${esc(ytUrl(s.yt))}" target="_blank" rel="noopener" class="mut">Ver en YouTube</a>${R.used.includes(s.id)?' · ya salió':''}</div><div class="ac"><button class="sec sm" data-sdel="${esc(s.id)}">Borrar</button></div></li>`).join('')||'<li class="empty">Aún no hay canciones.</li>';
+}
+function addSong(title,url){const yt=ytId(url);if(!yt)return false;put('songs',{id:uid(),title:(title||'Canción').trim().slice(0,120),yt,o:Date.now()+Math.random()});return true}
+$('#sf').addEventListener('submit',e=>{e.preventDefault();if(addSong($('#st1').value,$('#su1').value)){$('#st1').value='';$('#su1').value='';toast('Canción agregada')}else toast('Ese link no parece de YouTube')});
+$('#sbulkb').addEventListener('click',()=>{let ok=0,bad=0;$('#sbulk').value.split('\n').map(l=>l.trim()).filter(Boolean).forEach(l=>{const p=l.split('|');const u=p.pop(),t=p.join('|')||'Canción';addSong(t,u)?ok++:bad++});$('#sbulk').value='';toast(`${ok} agregadas`+(bad?`, ${bad} con link raro`:''))});
+
+/* ---------- ajustes ---------- */
+function renderCfg(){$('#crate').checked=on('rate');$('#cauto').checked=on('auto');$('#cvoice').checked=on('voice');$('#ctv').checked=isTV;$('#cadm').checked=isAdmin;
+  $('#modeinfo').textContent=(db?'Sincronización: en la nube. ':'Sincronización: solo este aparato. ')+(KC.ytKey?'Buscador: activo. ':'Buscador: falta la clave de YouTube. ')+(isTV?(YTmode==='embed'?'Video: listo.':YTmode==='link'?'Video: no cargó YouTube.':''):'')}
+const setCfg=p=>put('cfg',{...cfg(),...p,id:'app'});
+$('#crate').addEventListener('change',e=>setCfg({rate:e.target.checked}));
+$('#cauto').addEventListener('change',e=>setCfg({auto:e.target.checked}));
+$('#cvoice').addEventListener('change',e=>setCfg({voice:e.target.checked}));
+$('#ctv').addEventListener('change',e=>{isTV=e.target.checked;lsSet('isTV',isTV);if(isTV&&!ytLoading)loadYT();applyDevice();render()});
+$('#cadm').addEventListener('change',e=>{isAdmin=e.target.checked;lsSet('isAdmin',isAdmin);applyDevice()});
+$('#sreset').addEventListener('click',e=>{const b=e.currentTarget;if(b.dataset.sure){S.scores.slice().forEach(s=>del('scores',s.id));delete b.dataset.sure;b.textContent='Borrar calificaciones';toast('Calificaciones borradas')}else{b.dataset.sure=1;b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{delete b.dataset.sure;b.textContent='Borrar calificaciones'},3000)}});
+
+/* ---------- ruleta (compartida) ---------- */
+let ownMode=false;
+const eligible=()=>{const R=L().R;return S.kids.filter(k=>!R.sung.includes(k.id)&&!R.passed.includes(k.id))};
+let wheelKey='',shownRot=null;
+function drawWheel(){
+  const l=L(),sw=l.pick&&l.pick.sw&&Array.isArray(l.pick.sw.ids)?l.pick.sw.ids.map(id=>S.songs.find(x=>x.id===id)).filter(Boolean):null;
+  const ks=S.kids,el=eligible().map(k=>k.id),key=sw?'S|'+sw.map(x=>x.id).join():ks.map(k=>k.id+k.name+(okPhoto(k.photo)?k.photo.length:0)).join()+'|'+el.join();
+  const wl=l.wheel,w=$('#wheel');
+  if(shownRot!==wl.rot){if(shownRot===null||Date.now()>wl.at+SPIN_MS){w.style.transition='none';w.style.transform=`rotate(${wl.rot}deg)`;w.getBoundingClientRect();w.style.transition=''}else w.style.transform=`rotate(${wl.rot}deg)`;shownRot=wl.rot}
+  if(key===wheelKey)return;wheelKey=key;
+  if(sw){const n=sw.length,seg=360/n,rad=a=>a*Math.PI/180,pt=(a,r)=>[200+r*Math.sin(rad(a)),200-r*Math.cos(rad(a))];let h='';
+    sw.forEach((s,i)=>{const [x0,y0]=pt(i*seg,190),[x1,y1]=pt((i+1)*seg,190),a=(i+.5)*seg,[tx,ty]=pt(a,112);
+      h+=n===1?`<circle cx="200" cy="200" r="190" fill="${col(i)}"/>`:`<path d="M200 200L${x0} ${y0}A190 190 0 ${seg>180?1:0} 1 ${x1} ${y1}Z" fill="${col(i)}" stroke="#fff" stroke-width="3"/>`;
+      const t=String(s.title);h+=`<text x="${tx}" y="${ty+4}" text-anchor="middle" font-size="${n>10?12:n>6?14:17}" font-weight="700" fill="#2b0b24" font-family="Baloo 2" transform="rotate(${a-90} ${tx} ${ty})">${esc(t.length>20?t.slice(0,19)+'…':t)}</text>`});
+    w.innerHTML=h+'<circle cx="200" cy="200" r="30" fill="#2b0b24"/><circle cx="200" cy="200" r="14" fill="#ffd23f"/>';return}
+  const n=ks.length;
+  if(!n){w.innerHTML='<circle cx="200" cy="200" r="196" fill="#fff6fa"/><text x="200" y="208" text-anchor="middle" font-size="22" fill="#7a4a68" font-family="Baloo 2">Agrega participantes</text>';return}
+  const seg=360/n,rad=a=>a*Math.PI/180,pt=(a,r)=>[200+r*Math.sin(rad(a)),200-r*Math.cos(rad(a))];
+  const ar=n>8?128:118,rr=n>8?30:38;
+  let defs='<defs>',h='';
+  ks.forEach((k,i)=>{const a=(i+.5)*seg,[x,y]=pt(a,ar),out=!el.includes(k.id),op=out?.35:1;
+    defs+=`<clipPath id="c${i}"><circle cx="${x}" cy="${y}" r="${rr}"/></clipPath>`;
+    const [x0,y0]=pt(i*seg,190),[x1,y1]=pt((i+1)*seg,190);
+    h+=n===1?`<circle cx="200" cy="200" r="190" fill="${col(i)}"/>`:`<path d="M200 200L${x0} ${y0}A190 190 0 ${seg>180?1:0} 1 ${x1} ${y1}Z" fill="${col(i)}" stroke="#fff" stroke-width="3" opacity="${op}"/>`;
+    h+=`<circle cx="${x}" cy="${y}" r="${rr+3}" fill="#fff" opacity="${op}"/>`;
+    h+=okPhoto(k.photo)?`<image href="${k.photo}" x="${x-rr}" y="${y-rr}" width="${rr*2}" height="${rr*2}" clip-path="url(#c${i})" preserveAspectRatio="xMidYMid slice" opacity="${op}"/>`
+      :`<text x="${x}" y="${y+rr*.36}" text-anchor="middle" font-size="${rr}" font-weight="800" fill="#2b0b24" font-family="Baloo 2" opacity="${op}">${esc(ini(k.name))}</text>`;
+    const [tx,ty]=pt(a,n>8?64:62),fn=String(k.name).trim().split(/\s+/)[0];
+    h+=`<text x="${tx}" y="${ty+4}" text-anchor="middle" font-size="${n>8?12:15}" font-weight="700" fill="#2b0b24" font-family="Baloo 2" opacity="${op}" transform="rotate(${a-90} ${tx} ${ty})">${esc(fn.length>9?fn.slice(0,8)+'…':fn)}</text>`;});
+  w.innerHTML=defs+'</defs>'+h+'<circle cx="200" cy="200" r="30" fill="#2b0b24"/><circle cx="200" cy="200" r="14" fill="#ffd23f"/>';
+}
+let slotShown=null;
+function renderRound(){
+  const l=L(),R=l.R,pick=l.pick,left=S.songs.filter(s=>!R.used.includes(s.id)).length;
+  $('#rchips').innerHTML=S.kids.map(k=>`<span class="chip ${R.sung.includes(k.id)?'ok':R.passed.includes(k.id)?'ps':''}">${esc(k.name)}</span>`).join('')||'<span class="mut">Sin participantes</span>';
+  $('#rinfo').textContent=`Verde: ya está en la cola. Tachada: pasó. Quedan ${left} de ${S.songs.length} canciones sin usar.`;
+  $('#rown').hidden=!(ownMode&&pick&&!isTV);
+  const st=$('#stage');let h;
+  if(pick&&Date.now()<l.wheel.at+SPIN_MS){const k=kidById(pick.kid);h=pick.sw&&k?`${avatar(k,'xl')}<div style="font-size:clamp(30px,4.4vw,52px);font-weight:800">${esc(k.name)}</div><h2>¿Qué canción le tocará?</h2>`:'<h2>Girando…</h2>'}
+  else if(pick){const k=kidById(pick.kid),s=S.songs.find(x=>x.id===pick.song);
+    h=`${avatar(k,'xl')}<div style="font-size:clamp(34px,5vw,60px);font-weight:800;line-height:1.05">${esc(k?k.name:'')}</div>`;
+    if(s){h+=`<div class="slot" id="slot">${esc(s.title)}</div><div class="btns"><button class="big" data-a="rgo">Agregar a la cola</button></div><div class="btns"><button class="tl" data-a="rchg" ${pick.changed||left<2?'disabled':''}>${pick.changed?'Cambio usado':'Cambiar canción (1 vez)'}</button><button class="sec" data-a="rpass">Pasar</button><button class="sec" data-a="rclear">Volver a girar</button></div>`}
+    else if(pick.mode==='own'&&isTV)h+=`<div class="slot">Eligiendo su canción…</div>`;
+    else h+=`<div class="lbl" style="font-size:22px;font-weight:700">¿Qué canción?</div><div class="btns"><button class="big" data-a="rrand" ${left?'':'disabled'}>Al azar</button><button class="big tl" data-a="rown">Elegir la mía</button></div>${left?'':'<p class="mut">Ya se usaron todas las recomendadas</p>'}<div class="btns"><button class="sec" data-a="rpass">Pasar</button></div>`;
+  }else{const el=eligible();
+    if(!S.kids.length)h='<h2>Primero agrega participantes</h2>';
+    else if(!el.length)h='<h2>¡Ronda terminada!</h2><p>Ya pasaron todas.</p><button class="big" data-a="rreset">Nueva ronda</button>';
+    else h=`<h2>¿A quién le toca?</h2><p class="mut">Faltan ${el.length}</p><button class="big" data-a="spin">¡Girar la ruleta!</button>`;}
+  if(st.dataset.h!==h){st.innerHTML=h;st.dataset.h=h;
+}
+}
+function randSong(exclude){const R=L().R;const pool=S.songs.filter(s=>!R.used.includes(s.id)&&s.id!==exclude);return pool.length?pool[Math.floor(Math.random()*pool.length)]:null}
+function slotTo(song){if(S.songs.length<2||RM())return;let t=0;const iv=setInterval(()=>{t++;const x=$('#slot');if(!x){clearInterval(iv);return}x.textContent=t>16?song.title:S.songs[Math.floor(Math.random()*S.songs.length)].title;if(t>16)clearInterval(iv)},90)}
+function spinRot(cur,n,i){const seg=360/n,center=(i+.5)*seg,jit=(Math.random()-.5)*seg*.6,target=((-center-jit)%360+360)%360,cm=((cur%360)+360)%360;return cur+360*6+((target-cm+360)%360)}
+function songSpin(l,exclude,changed){const R=l.R;let pool=S.songs.filter(s=>!R.used.includes(s.id)&&s.id!==exclude);if(!pool.length){toast('Ya no quedan canciones sin usar');return}
+  pool=pool.sort(()=>Math.random()-.5).slice(0,16);const i=Math.floor(Math.random()*pool.length),now=Date.now();
+  setL({wheel:{rot:spinRot(l.wheel.rot,pool.length,i),at:now},pick:{...l.pick,song:pool[i].id,mode:'random',changed:!!changed,sw:{ids:pool.map(s=>s.id)}}})}
+function toQueue(l,k,s){const R=l.R;if(!R.sung.includes(k.id))R.sung.push(k.id);if(s.song&&!R.used.includes(s.song))R.used.push(s.song);
+  put('queue',{id:uid(),kid:k.id,kids:[k.id],name:k.name,yt:s.yt,title:s.title,dur:s.dur||0,at:Date.now(),done:false,src:'ruleta'});
+  setL({pick:null,R});toast(k.name+' quedó en la cola')}
+function spin(){
+  const l=L(),el=eligible();if(!el.length||(l.pick&&Date.now()<l.wheel.at+SPIN_MS))return;
+  const w=el[Math.floor(Math.random()*el.length)],i=S.kids.findIndex(k=>k.id===w.id),seg=360/S.kids.length;
+  const center=(i+.5)*seg,jit=(Math.random()-.5)*seg*.6,target=((-center-jit)%360+360)%360,cm=((l.wheel.rot%360)+360)%360;
+  const rot=l.wheel.rot+360*6+((target-cm+360)%360),now=Date.now();ownMode=false;
+  setL({view:'ruleta',wheel:{rot,at:now},pick:{kid:w.id,at:now,song:null,changed:false,mode:null,sw:null}});
+}
+
+/* ---------- vistas ---------- */
+const VIEWS=['escenario','cola','ruleta','ninas','canciones','ajustes'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):(isTV||innerWidth>=760?'escenario':'cola');
+  for(const x of VIEWS)$('#v-'+x).classList.toggle('on',x===v);
+  document.querySelectorAll('nav a[data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+  if(v==='ruleta'){const l=L();if(l.pick&&l.R.sung.includes(l.pick.kid)){ownMode=false;setL({pick:null})}wheelKey='';drawWheel()}}
+addEventListener('hashchange',route);
+
+/* ---------- clicks ---------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button,a');if(!b)return;const d=b.dataset,a=d.a,l=L();
+  if(a==='tvon'){tvOn=true;applyDevice();try{const u=new SpeechSynthesisUtterance(' ');speechSynthesis.speak(u)}catch(x){}try{document.documentElement.requestFullscreen().catch(()=>{})}catch(x){}render();return}
+  if(a==='fs'){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>toast('Este navegador no deja pantalla completa'))}catch(x){}return}
+  if(d.search){search(d.search);return}
+  if(d.res){const o=SR[d.ctx];o.sel=o.res.find(x=>x.yt===d.res)||null;renderRes(d.ctx);return}
+  if(a==='go'){const n=nextUp();if(n)start({src:'queue',...n})}
+  if(a==='end')endSong();
+  if(a==='skip')finish(null);
+  if(a==='skipnext'){const n=nextUp();if(n)put('queue',{...n,done:true,skipped:true})}
+  if(d.star!==undefined)finish(+d.star||null);
+  if(d.qkid){let v=$('#qk').value.split(',').filter(Boolean);if(v.includes(d.qkid))v=v.filter(x=>x!==d.qkid);else if(v.length>=3){toast('Máximo 3 por grupo');return}else v.push(d.qkid);$('#qk').value=v.join(',');renderCola();return}
+  if(d.qplay){const q=S.queue.find(x=>x.id===d.qplay);if(q)start({src:'queue',...q})}
+  if(d.qagain){const q=S.queue.find(x=>x.id===d.qagain);if(q)put('queue',{...q,done:false,at:Date.now()})}
+  if(d.qdel)del('queue',d.qdel);
+  if(d.qup||d.qdn){const w=wait0(),i=w.findIndex(q=>q.id===(d.qup||d.qdn)),j=d.qup?i-1:i+1;if(w[i]&&w[j])swap(w[i],w[j])}
+  if(d.kph){phFor=d.kph;$('#ph').click()}
+  if(d.kadj){const id=d.kadj;getOrig(id).then(o=>okPhoto(o)?openCrop(id,o):toast('Vuelve a subir la foto para ajustarla'))}
+  if(d.kdel){const k=kidById(d.kdel);if(k&&d.sure){del('kids',k.id)}else{d.sure=1;b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Borrar'}},3000)}}
+  if(d.sdel)del('songs',d.sdel);
+  if(a==='spin')spin();
+  if(a==='rreset'){ownMode=false;setL({pick:null,R:{sung:[],passed:[],used:l.R.used}});toast('Nueva ronda')}
+  if(a==='rsongs'){setL({R:{...l.R,used:[]}});toast('Canciones disponibles otra vez')}
+  if(a==='rclear'){ownMode=false;setL({pick:null})}
+  if(a==='rpass'&&l.pick){const R=l.R;R.passed.push(l.pick.kid);ownMode=false;setL({pick:null,R})}
+  if(a==='rrand'&&l.pick)songSpin(l,null,false);
+  if(a==='rchg'&&l.pick&&!l.pick.changed)songSpin(l,l.pick.song,true);
+  if(a==='rown'&&l.pick){ownMode=true;SR.rul.sel=null;SR.rul.res=[];renderRes('rul');setL({pick:{...l.pick,mode:'own'}});setTimeout(()=>$('#rown').scrollIntoView({behavior:'smooth'}),50)}
+  if(a==='rownx'&&l.pick){ownMode=false;setL({pick:{...l.pick,mode:null}})}
+  if(a==='rgo'&&l.pick){const s=S.songs.find(x=>x.id===l.pick.song),k=kidById(l.pick.kid);if(s&&k)toQueue(l,k,{yt:s.yt,title:s.title,song:s.id,dur:s.dur||0})}
+  if(a==='rgoown'&&l.pick){const s=SR.rul.sel,k=kidById(l.pick.kid);if(!s){toast('Toca una canción primero');return}if(k){ownMode=false;toQueue(l,k,s)}}
+});
+document.addEventListener('change',e=>{const id=e.target.dataset&&e.target.dataset.kname;if(!id)return;const k=kidById(id),v=e.target.value.trim().slice(0,40);if(k&&v&&v!==k.name)put('kids',{...k,name:v})});
+
+function render(){renderStage();renderCola();renderKids();renderSongs();renderCfg();drawWheel();renderRound();tvEngine()}
+applyDevice();route();render();if(isTV)loadYT();boot();
+}
+</script>
+</body>
+</html>
