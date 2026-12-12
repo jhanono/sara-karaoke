@@ -297,7 +297,7 @@ async function boot(){
     db.collection(c).onSnapshot(snap=>{
       S[c]=snap.docs.map(x=>({id:x.id,...x.data()}));sortAll();
       if(!snap.metadata.fromCache){clearTimeout(timer);$('#st').textContent=isTV?'TV conectada':'Conectado'}
-      if(c==='kids'&&!window.claude&&!snap.docs.length)seedOnce();
+      if(c==='kids'&&!window.claude&&S.kids.every(k=>/^Niña \d+$/.test(k.name||'')))seedOnce();
       render();
     },e=>{clearTimeout(timer);$('#st').textContent='No se pudo conectar ('+(e&&e.code||'error')+')'});
   }
@@ -310,7 +310,9 @@ let seeding=false;
 async function seedOnce(){if(seeding||!db)return;seeding=true;
   try{const f=await db.collection('cfg').doc('seed').get();if(f.exists)return;
     await db.collection('cfg').doc('seed').set({at:Date.now()});
-    for(let i=0;i<SEED_KIDS.length;i++)await db.collection('kids').doc('k'+(i+1)).set({name:SEED_KIDS[i],o:i+1});
+    const ph=S.kids.slice();// espacios "Niña N" ya creados: se renombran en orden
+    for(let i=0;i<SEED_KIDS.length;i++){const k=ph[i];if(k){const {id,...d}=k;await db.collection('kids').doc(id).set({...d,name:SEED_KIDS[i]})}
+      else await db.collection('kids').doc('k'+(i+1)).set({name:SEED_KIDS[i],o:Date.now()+i})}
     for(let i=0;i<SEED_SONGS.length;i++){const {id,...d}=SEED_SONGS[i];await db.collection('songs').doc(id).set({...d,o:i+1})}
     toast('Listo: 12 participantes cargadas')}catch(e){seeding=false}}
 
