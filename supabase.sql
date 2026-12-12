@@ -9,6 +9,9 @@ create table if not exists public.docs (
 
 alter table public.docs enable row level security;
 
+-- Permiso para que la página (llave publicable) use la tabla; RLS de abajo limita qué puede tocar
+grant select, insert, update, delete on public.docs to anon;
+
 -- Cualquiera con el link puede leer y escribir SOLO estas colecciones (app de fiesta, sin login)
 create policy "leer" on public.docs for select to anon
   using (col in ('kids','songs','queue','scores','cfg','origs'));
