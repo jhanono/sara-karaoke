@@ -410,7 +410,7 @@ function renderStage(){
   if(showVideo&&n){const k=kidOf(n);nb.hidden=false;nb.innerHTML=`${avatar(k)}<span>Siguiente: ${esc(k.name)}</span>`}else nb.hidden=true;
   let c='',b='';
   if(l.stage==='play'&&cur){const k=kidOf(cur);
-    c=`${avatar(k,'xl')}<div class="lbl">Cantando</div><div class="who">${esc(k.name)}</div><div class="song">${esc(cur.title||'Canción de YouTube')}</div>${isTV&&stageErr?`<p>${esc(stageErr)}</p>`:''}${!showVideo&&!(isTV&&stageErr)?`<a class="btn sec" style="color:#fff" href="${esc(ytUrl(cur.yt))}" target="_blank" rel="noopener">Ver en YouTube</a>`:''}`;
+    c=`${avatar(k,'xl')}<div class="lbl">Cantando</div><div class="who">${esc(k.name)}</div><div class="song">${esc(cur.title||'Canción de YouTube')}</div>${isTV&&stageErr?`<p>${esc(stageErr)}</p>`:''}${!showVideo&&!(isTV&&stageErr)?(isTV||window.claude?`<a class="btn sec" style="color:#fff" href="${esc(ytUrl(cur.yt))}" target="_blank" rel="noopener">Ver en YouTube</a>`:`<p class="mut" style="color:#fff">🎵 Suena en la pantalla de la TV</p>`):''}`;
     b=`<button class="tl" data-a="end">Terminó</button><button class="sec" data-a="skip">Pasar (se rindió)</button>`;
   }else if(l.stage==='rate'&&cur){const k=kidOf(cur);
     c=`${avatar(k,'xl')}<div class="who">¡Bravo, ${esc(k.name)}!</div><div class="lbl">¿Cuántas estrellas?</div><div class="stars">${[1,2,3,4,5].map(i=>`<button data-star="${i}" aria-label="${i} estrellas">${'★'.repeat(i)}</button>`).join('')}</div><button class="sec" style="color:#fff" data-star="0">Sin calificar</button>`;
