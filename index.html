@@ -249,9 +249,10 @@ const AUTO_S=12,SPIN_MS=5100;
 const LK='karaokeSara.v1.';
 function lsGet(k,d){try{return JSON.parse(localStorage.getItem(LK+k))??d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(LK+k,JSON.stringify(v))}catch(e){}}
-if(location.hash==='#tv'){lsSet('isTV',true);history.replaceState(null,'','#escenario')}
+/* #tv marca SOLO esta ventana/pestaña como TV (así se puede probar TV + control en la misma compu) */
+if(location.hash==='#tv'){try{sessionStorage.setItem(LK+'tv','1')}catch(e){}history.replaceState(null,'','#escenario')}
 if(location.hash==='#admin'){lsSet('isAdmin',true);history.replaceState(null,'','#cola')}
-let isTV=!!lsGet('isTV',false),isAdmin=!!lsGet('isAdmin',!!window.claude),tvOn=false;
+let isTV=!!lsGet('isTV2',false)||(()=>{try{return sessionStorage.getItem(LK+'tv')==='1'}catch(e){return false}})(),isAdmin=!!lsGet('isAdmin',!!window.claude),tvOn=false;
 function applyDevice(){document.body.classList.toggle('tv',isTV);document.body.classList.toggle('admin',isAdmin);$('#tvgate').hidden=!(isTV&&!tvOn)}
 
 /* ---------- datos ---------- */
@@ -419,7 +420,7 @@ function renderStage(){
     b=`<button class="sec" data-a="skipnext">Pasar a la siguiente</button>`;
   }else c=`<div class="who">¡A cantar!</div><div class="song">La cola está vacía. Anótense desde los celulares o giren la ruleta.</div>${isTV?'':'<div class="btns"><a class="btn" href="#cola">Anotarse</a><a class="btn tl" href="#ruleta">Ruleta</a></div>'}`;
   if(!cover.hidden&&cover.dataset.h!==c){cover.innerHTML=c;cover.dataset.h=c}
-  b+=isTV?`<button class="sec" data-a="fs">Pantalla completa</button>`:'';
+  b+=isTV?`<button class="sec" data-a="fs">Pantalla completa</button>`:(window.claude?'':`<button class="sec" data-a="opentv">📺 Abrir pantalla TV</button>`);
   if(ctl.dataset.h!==b){ctl.innerHTML=b;ctl.dataset.h=b}
   const done=S.queue.filter(q=>q.done).slice(-5).reverse(),w=waiting();
   let h='';
@@ -536,7 +537,7 @@ const setCfg=p=>put('cfg',{...cfg(),...p,id:'app'});
 $('#crate').addEventListener('change',e=>setCfg({rate:e.target.checked}));
 $('#cauto').addEventListener('change',e=>setCfg({auto:e.target.checked}));
 $('#cvoice').addEventListener('change',e=>setCfg({voice:e.target.checked}));
-$('#ctv').addEventListener('change',e=>{isTV=e.target.checked;lsSet('isTV',isTV);if(isTV&&!ytLoading)loadYT();applyDevice();render()});
+$('#ctv').addEventListener('change',e=>{isTV=e.target.checked;lsSet('isTV2',isTV);if(!isTV)try{sessionStorage.removeItem(LK+'tv')}catch(x){}if(isTV&&!ytLoading)loadYT();applyDevice();render()});
 $('#cadm').addEventListener('change',e=>{isAdmin=e.target.checked;lsSet('isAdmin',isAdmin);applyDevice()});
 $('#xcopy').addEventListener('click',async()=>{const txt=JSON.stringify({v:1,kids:S.kids,songs:S.songs});
   try{await navigator.clipboard.writeText(txt);toast('Copiado: '+S.kids.length+' niñas y '+S.songs.length+' canciones')}catch(e){$('#xin').value=txt;$('#xin').select();toast('Cópialo de la caja de abajo')}});
@@ -626,6 +627,7 @@ addEventListener('hashchange',route);
 document.addEventListener('click',e=>{
   const b=e.target.closest('button,a');if(!b)return;const d=b.dataset,a=d.a,l=L();
   if(a==='tvon'){tvOn=true;applyDevice();try{const u=new SpeechSynthesisUtterance(' ');speechSynthesis.speak(u)}catch(x){}try{document.documentElement.requestFullscreen().catch(()=>{})}catch(x){}render();return}
+  if(a==='opentv'){window.open(location.pathname+'#tv','karaoke-tv','noopener');return}
   if(a==='fs'){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>toast('Este navegador no deja pantalla completa'))}catch(x){}return}
   if(d.search){search(d.search);return}
   if(d.res){const o=SR[d.ctx];o.sel=o.res.find(x=>x.yt===d.res)||null;renderRes(d.ctx);return}
