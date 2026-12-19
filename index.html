@@ -7,6 +7,7 @@
 <meta name="description" content="App de karaoke para una fiesta: una pantalla de escenario para la TV con el turno actual y quién sigue, una cola de turnos con enlaces de YouTube y un modo aleatorio con ruleta de caras que elige quién canta y le asigna una canción al azar. Incluye participantes con foto, lista de canciones precargadas y calificación opcional con ranking. Colores rosa y amarillo, letras grandes.">
 <meta name="claude:search" content="App de karaoke para una fiesta: una pantalla de escenario para la TV con el turno actual y quién sigue, una cola de turnos con enlaces de YouTube y un modo aleatorio con ruleta de caras que elige quién canta y le asigna una canción al azar. Incluye participantes con foto, lista de canciones precargadas y calificación opcional con ranking. Colores rosa y amarillo, letras grandes.">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="qrcode.js"></script>
 <script>
 /* ====== CONFIGURACIÓN: pegar aquí ====== */
 window.KCONF={
@@ -87,6 +88,8 @@ details summary{cursor:pointer;font-weight:700}
 .nextbn{position:absolute;left:14px;bottom:14px;display:flex;align-items:center;gap:10px;padding:6px 16px 6px 6px;border-radius:999px;background:rgb(20 4 15/.78);color:#fff;font-weight:700;font-size:clamp(14px,1.6vw,20px);pointer-events:none;z-index:3}
 .nextbn .av{width:44px;height:44px;font-size:18px}
 .side .pan{padding:16px;margin-bottom:12px}
+.qrs{display:flex;gap:14px;flex-wrap:wrap;margin-top:14px}.qr{background:#fff;color:#2b0b24;border-radius:16px;padding:10px 12px;text-align:center;font-weight:700}.qr svg{width:170px;height:170px;display:block;margin:0 auto 4px}.qr small{display:block;font-weight:500;font-size:12px;opacity:.7;word-break:break-all;max-width:170px}
+.qrp{text-align:center}.qrp .qr{display:inline-block}.qrp .qr svg{width:min(150px,12vw);height:min(150px,12vw)}
 .side h3{font-size:20px}
 .side .list li{padding:6px 10px}.side .list .tx b{font-size:17px}
 .side .av{width:42px;height:42px;font-size:17px}
@@ -213,6 +216,7 @@ body.tv #v-escenario.on{grid-template-columns:minmax(0,1fr) minmax(280px,26vw)}
     <label class="tog" style="margin-top:10px"><input type="checkbox" id="cvoice"> Voz que anuncia a la siguiente</label>
     <label class="tog" style="margin-top:10px"><input type="checkbox" id="crate"> Calificar canciones (estrellas y ranking)</label>
     <div class="btns adm" style="justify-content:start;margin-top:14px"><button class="sec sm" id="sreset">Borrar calificaciones</button></div>
+    <div class="qrs" id="qrs"></div>
     <p class="mut" id="modeinfo" style="margin-top:14px"></p>
     <details class="adm" style="margin-top:14px"><summary>Pasar datos a otra versión</summary>
       <p class="mut">Copia participantes (con fotos) y canciones aquí, y pégalos en la otra versión.</p>
@@ -428,8 +432,13 @@ function renderStage(){
   h+=`<div class="pan"><h3>Siguientes</h3><ul class="list">${w.slice(0,6).map((q,i)=>{const k=kidOf(q);return `<li><span class="n">${i+1}</span>${avatar(k)}<div class="tx"><b>${esc(k.name)}</b>${esc(q.title||'')}</div></li>`}).join('')||'<li class="empty">Nadie todavía</li>'}</ul>${w.length>6?`<p class="mut" style="margin:6px 0 0">y ${w.length-6} más</p>`:''}</div>`;
   if(on('rate')){const rk=ranking();h+=`<div class="pan"><h3>Ranking</h3><ul class="list">${rk.slice(0,5).map((r,i)=>`<li><span class="n ${i?'':'crown'}">${i?i+1:'♛'}</span>${avatar(r.k)}<div class="tx"><b>${esc(r.k.name)}</b>${r.avg.toFixed(1)} ★ · ${r.c}</div></li>`).join('')||'<li class="empty">Sin calificaciones aún</li>'}</ul></div>`}
   else if(done.length)h+=`<div class="pan"><h3>Ya cantaron</h3><ul class="list">${done.map(q=>{const k=kidOf(q);return `<li>${avatar(k)}<div class="tx"><b>${esc(k.name)}</b>${esc(q.title||'')}</div></li>`}).join('')}</ul></div>`;
+  if(isTV&&!window.claude){const q=qrCard(BASE,'Escanea y anótate',false);if(q)h+=`<div class="pan qrp"><h3>¡Anótate!</h3>${q}</div>`}
   const sd=$('#side');if(sd.dataset.h!==h){sd.innerHTML=h;sd.dataset.h=h}
 }
+/* Códigos QR (solo en la versión propia; la librería qrcode.js va junto a la página) */
+const QRC={};const BASE=location.origin+location.pathname;
+function qrSvg(url){if(typeof qrcode!=='function')return '';if(!QRC[url]){try{const q=qrcode(0,'M');q.addData(url);q.make();QRC[url]=q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){QRC[url]=''}}return QRC[url]}
+function qrCard(url,label,show){const v=qrSvg(url);return v?`<div class="qr">${v}${esc(label)}${show?`<small>${esc(url)}</small>`:''}</div>`:''}
 function ranking(){const m={};for(const s of S.scores){if(!(s.stars>=1&&s.stars<=5))continue;for(const id of (Array.isArray(s.kids)?s.kids:[s.kid])){const k=kidById(id);if(!k)continue;(m[k.id]=m[k.id]||{k,t:0,c:0});m[k.id].t+=s.stars;m[k.id].c++}}
   return Object.values(m).map(r=>({...r,avg:r.t/r.c})).sort((a,b)=>b.avg-a.avg||b.c-a.c)}
 
@@ -531,7 +540,7 @@ $('#sf').addEventListener('submit',e=>{e.preventDefault();if(addSong($('#st1').v
 $('#sbulkb').addEventListener('click',()=>{let ok=0,bad=0;$('#sbulk').value.split('\n').map(l=>l.trim()).filter(Boolean).forEach(l=>{const p=l.split('|');const u=p.pop(),t=p.join('|')||'Canción';addSong(t,u)?ok++:bad++});$('#sbulk').value='';toast(`${ok} agregadas`+(bad?`, ${bad} con link raro`:''))});
 
 /* ---------- ajustes ---------- */
-function renderCfg(){$('#crate').checked=on('rate');$('#cauto').checked=on('auto');$('#cvoice').checked=on('voice');$('#ctv').checked=isTV;$('#cadm').checked=isAdmin;
+function renderCfg(){if(!window.claude){const q=$('#qrs'),hh=qrCard(BASE,'📱 Celulares (control)',true)+qrCard(BASE+'#tv','📺 Pantalla TV',true);if(q.dataset.h!==hh){q.innerHTML=hh;q.dataset.h=hh}}$('#crate').checked=on('rate');$('#cauto').checked=on('auto');$('#cvoice').checked=on('voice');$('#ctv').checked=isTV;$('#cadm').checked=isAdmin;
   $('#modeinfo').textContent=(db?'Sincronización: en la nube. ':'Sincronización: solo este aparato. ')+(KC.ytKey?'Buscador: activo. ':'Buscador: falta la clave de YouTube. ')+(isTV?(YTmode==='embed'?'Video: listo.':YTmode==='link'?'Video: no cargó YouTube.':''):'')}
 const setCfg=p=>put('cfg',{...cfg(),...p,id:'app'});
 $('#crate').addEventListener('change',e=>setCfg({rate:e.target.checked}));
