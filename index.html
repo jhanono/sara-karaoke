@@ -115,6 +115,8 @@ body:not(.admin) .adm{display:none!important}
 @media(max-width:640px){#ql .ac{flex-basis:100%;justify-content:flex-end}}
 body.tv header{padding-block:6px}body.tv header h1{font-size:30px}body.tv nav{display:none}
 body.tv #v-escenario.on{grid-template-columns:minmax(0,1fr) minmax(280px,26vw)}
+@media(max-width:900px){body.tv #v-escenario.on{grid-template-columns:minmax(0,1fr) minmax(190px,32vw)}body.tv header h1{font-size:20px}}
+@media(max-width:600px){body.tv #v-escenario.on{grid-template-columns:minmax(0,1fr)}}
 </style>
 <body>
 <header>
@@ -424,7 +426,7 @@ function renderStage(){
     b=`<button class="sec" data-a="skipnext">Pasar a la siguiente</button>`;
   }else c=`<div class="who">¡A cantar!</div><div class="song">La cola está vacía. Anótense desde los celulares o giren la ruleta.</div>${isTV?'':'<div class="btns"><a class="btn" href="#cola">Anotarse</a><a class="btn tl" href="#ruleta">Ruleta</a></div>'}`;
   if(!cover.hidden&&cover.dataset.h!==c){cover.innerHTML=c;cover.dataset.h=c}
-  b+=isTV?`<button class="sec" data-a="fs">Pantalla completa</button>`:(window.claude?'':`<button class="sec" data-a="opentv">📺 Abrir pantalla TV</button>`);
+  b+=isTV?`<button class="sec" data-a="fs">Pantalla completa</button>${lsGet('isTV2',false)?'':'<button class="sec" data-a="tvoff">Salir de modo TV</button>'}`:(window.claude?'':`<button class="tl" data-a="here">▶ Ver aquí</button><button class="sec" data-a="opentv">📺 Abrir pantalla TV</button>`);
   if(ctl.dataset.h!==b){ctl.innerHTML=b;ctl.dataset.h=b}
   const done=S.queue.filter(q=>q.done).slice(-5).reverse(),w=waiting();
   let h='';
@@ -636,6 +638,10 @@ addEventListener('hashchange',route);
 document.addEventListener('click',e=>{
   const b=e.target.closest('button,a');if(!b)return;const d=b.dataset,a=d.a,l=L();
   if(a==='tvon'){tvOn=true;applyDevice();try{const u=new SpeechSynthesisUtterance(' ');speechSynthesis.speak(u)}catch(x){}try{document.documentElement.requestFullscreen().catch(()=>{})}catch(x){}render();return}
+  if(a==='here'){/* este mismo aparato se vuelve la pantalla (video + cola al lado) */
+    try{sessionStorage.setItem(LK+'tv','1')}catch(x){}isTV=true;tvOn=true;if(!ytLoading)loadYT();location.hash='#escenario';applyDevice();render();
+    try{const u=new SpeechSynthesisUtterance(' ');speechSynthesis.speak(u)}catch(x){}toast('Modo TV en este aparato');return}
+  if(a==='tvoff'){try{sessionStorage.removeItem(LK+'tv')}catch(x){}isTV=false;tvOn=false;ytStop();playedToken=null;applyDevice();render();return}
   if(a==='opentv'){window.open(location.pathname+'#tv','karaoke-tv','noopener');return}
   if(a==='fs'){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>toast('Este navegador no deja pantalla completa'))}catch(x){}return}
   if(d.search){search(d.search);return}
